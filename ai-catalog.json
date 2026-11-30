@@ -219,6 +219,19 @@
       ]
     },
     {
+      "identifier": "urn:air:nimblebrain.ai:catalog:nimblebrain",
+      "displayName": "NimbleBrain",
+      "type": "application/ai-catalog+json",
+      "description": "MCP servers, agent plugins and skills for business work, powering the NimbleBrain platform.",
+      "url": "https://nimblebrain.ai/.well-known/ai-catalog.json",
+      "tags": [
+        "mcp",
+        "plugins",
+        "skills",
+        "connectors"
+      ]
+    },
+    {
       "identifier": "https://agent-card.github.io/awesome-ai-catalogs/catalogs/nostria",
       "displayName": "Nostria",
       "type": "application/ai-catalog+json",
