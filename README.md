@@ -48,6 +48,7 @@ The site's HTML also advertises the catalog with `<link rel="ai-catalog">` for a
 - [Kortix](https://www.kortix.com/.well-known/ai-catalog.json) - MCP server for Kortix, an open-source AI operating system for agents, skills, memory, and connectors.
 - [Lumis](https://lumis.sh/.well-known/ai-catalog.json) - Docs MCP server and an agent skill for the Lumis syntax highlighter.
 - [Magoo](https://magoo.cc/.well-known/ai-catalog.json) - Read-only MCP access to Magoo, a library of component interaction-design behaviors for design systems (Portuguese).
+- [NimbleBrain](https://nimblebrain.ai/.well-known/ai-catalog.json) - MCP servers, agent plugins and skills for business work, powering the NimbleBrain platform.
 - [Nostria](https://nostria.app/.well-known/ai-catalog.json) - MCP server and OpenAPI descriptions for the Nostria Nostr client and its backend services.
 - [Nylas CLI](https://cli.nylas.com/.well-known/ai-catalog.json) - Hosted Nylas MCP servers (US and EU) for email, calendar, and contacts, plus the Nylas CLI llms.txt and API docs.
 - [Percona Community](https://percona.community/.well-known/ai-catalog.json) - Semantic search API, llms.txt, and agent instructions for the Percona open source database community site.
