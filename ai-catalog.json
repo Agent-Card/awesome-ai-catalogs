@@ -283,6 +283,19 @@
       ]
     },
     {
+      "identifier": "urn:air:sitelas.com:catalog:sitelas",
+      "displayName": "Sitelas",
+      "type": "application/ai-catalog+json",
+      "description": "The website builder for AI agents: an A2A agent and an MCP server that build, publish and run small-business websites.",
+      "url": "https://sitelas.com/.well-known/ai-catalog.json",
+      "tags": [
+        "a2a",
+        "mcp",
+        "websites",
+        "small-business"
+      ]
+    },
+    {
       "identifier": "https://agent-card.github.io/awesome-ai-catalogs/catalogs/smartbench",
       "displayName": "SmartBench",
       "type": "application/ai-catalog+json",
