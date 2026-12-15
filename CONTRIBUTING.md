@@ -74,6 +74,22 @@ python scripts/catalogs.py check
 python scripts/catalogs.py build
 ```
 
+## Reading the site checks
+
+The site shows the time each catalog was last checked (UTC) and the version
+reported by the validator used for that build. Filter by result or
+open **Details** for a short diagnostic. A warning means the file passed with
+advisories. An error means the file failed a catalog check with the validator
+used by that build. **Could not check** covers retrieval failures and validator
+timeouts. A build with `--no-fetch` shows **Not checked** without a timestamp.
+
+The results cover the listed catalog documents only. They do not establish that
+individual agents or services respond. The **Publish site** workflow refreshes
+the results on pushes to main, on the weekly schedule and via **Run workflow**.
+The build can publish findings even when the separate health job fails.
+
+Run the offline site tests with `python -m unittest discover -s scripts`.
+
 ## Maintainers
 
 - PRs that only change `ai-catalog.json` and pass **Lint AI Catalogs** are ready to review for fit and description quality.
