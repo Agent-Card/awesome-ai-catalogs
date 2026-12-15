@@ -691,7 +691,7 @@ def render_agents(entry: Entry) -> str:
     return f"""<div class="check agents">
           <details id="agents-{entry.index}"><summary><strong>A2A</strong> · {summary}</summary>
             <p>A response confirms protocol behavior only. Access restrictions leave availability unconfirmed.</p>
-            <ul>{"".join(items)}</ul>
+            <ul tabindex="0" aria-label="A2A results">{"".join(items)}</ul>
             <a href="a2a-results.json" download>Download all A2A results (JSON)</a>
           </details>
           <span>A2A report {check_time(entry.a2a_checked_at)}</span>

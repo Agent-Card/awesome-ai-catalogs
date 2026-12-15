@@ -188,8 +188,11 @@ class CatalogSiteTests(unittest.TestCase):
                 self.assertIn(f">{label}</span>", html)
             for removed in ("A2A only", "interfaces queried", "a2a-results.json", "Checks cover catalog files"):
                 self.assertNotIn(removed, html)
-            self.assertIn('href="a2a-results.json" download', catalogs.render_agents(entry))
-            self.assertIn("RPC -32001", catalogs.render_agents(entry))
+            details = catalogs.render_agents(entry)
+            self.assertIn('<ul tabindex="0" aria-label="A2A results">', details)
+            self.assertLess(details.index("</summary>"), details.index("<ul"))
+            self.assertLess(details.index("</ul>"), details.index('href="a2a-results.json" download'))
+            self.assertIn("RPC -32001", details)
             self.assertIn("agent-tag signal responds", catalogs.render_tags(entry))
             results = catalogs.a2a_results([entry])
             self.assertEqual(len(results), 2)
