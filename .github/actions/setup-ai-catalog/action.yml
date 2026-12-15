@@ -4,10 +4,10 @@ description: Installs a pinned, checksum-verified release of the Agent-Card ai-c
 inputs:
   version:
     description: ai-catalog-cli release tag
-    default: v0.2.2
+    default: v0.10.0
   sha256:
     description: Expected SHA-256 of ai-catalog-linux-amd64-musl.tar.gz for the release above
-    default: 9b789d978a5e9456e91a49365e3a232b4642a72621853e8781706ecc47ee7919
+    default: 26eb44ebc6ac005f3ca7c992f84810cb4b5e6ab6582d97bbe6be8334b7bc007a
 
 runs:
   using: composite
