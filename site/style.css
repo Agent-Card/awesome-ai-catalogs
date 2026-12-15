@@ -103,7 +103,7 @@ main {
 
 .checks p { color: var(--muted); margin: .15rem 0 0; }
 .filters { display: flex; flex-wrap: wrap; gap: .4rem; }
-.filters button {
+.filters button, #a2a-only {
   cursor: pointer;
   padding: .4rem .65rem;
   border: 1px solid var(--border);
@@ -111,8 +111,8 @@ main {
   background: var(--bg);
   font: inherit;
 }
-.filters button:hover { border-color: var(--accent); }
-.filters button[aria-pressed=true] {
+.filters button:hover, #a2a-only:hover { border-color: var(--accent); }
+.filters button[aria-pressed=true], #a2a-only[aria-pressed=true] {
   border-color: var(--accent);
   color: var(--accent);
   background: var(--chip);
@@ -131,6 +131,49 @@ main {
 .check summary:hover { text-decoration: underline; }
 .check ul { margin: .45rem 0; padding-left: 1.2rem; }
 .check li + li { margin-top: .45rem; }
+.check.agents { margin-top: 0; }
+.a2a-summary, .legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem .8rem;
+  font-size: .85rem;
+}
+.a2a-summary { margin: .75rem 0 .25rem; }
+.legend { color: var(--muted); font-size: .8rem; }
+.agent-tag {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  padding: .12rem .05rem;
+}
+.agent-tag:hover { text-decoration: underline; }
+.signal { --dot: var(--muted); }
+.signal.responds { --dot: #188044; }
+.signal.offline { --dot: #ce3030; }
+.signal.review { --dot: #af6700; }
+.signal:not(button)::before, .agent-tag::after {
+  content: "";
+  display: inline-block;
+  border-radius: 50%;
+  width: .62rem;
+  height: .62rem;
+  background: var(--dot);
+  margin-right: .32rem;
+}
+.agent-tag::after { margin: 0 0 0 .36rem; }
+.card:has(details[open]) { align-self: start; }
+@media (prefers-color-scheme: dark) {
+  .signal.responds { --dot: #66d99a; }
+  .signal.offline { --dot: #ff8585; }
+  .signal.review { --dot: #f0b858; }
+}
+.agents p { color: var(--muted); margin: .4rem 0; }
 .status { color: var(--muted); }
 .status.passed { color: #176b3a; }
 .status.warning, .status.unavailable { color: #885000; }

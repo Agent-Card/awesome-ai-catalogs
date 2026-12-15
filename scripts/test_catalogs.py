@@ -1,6 +1,7 @@
 """Offline regression tests for the rendered Pages site."""
 
 import io
+import json
 import os
 import subprocess
 import tempfile
@@ -37,7 +38,7 @@ class CatalogSiteTests(unittest.TestCase):
             patch.object(catalogs, "fetch", side_effect=[response]) as get,
             redirect_stdout(io.StringIO()),
         ):
-            self.assertEqual(catalogs.cmd_build(Namespace(fetch=fetch, out=out)), 0)
+            self.assertEqual(catalogs.cmd_build(Namespace(fetch=fetch, out=out, a2a_report=None)), 0)
             self.assertEqual(get.call_count, int(fetch))
             self.assertEqual(version.call_count, int(fetch))
             self.assertEqual((Path(out) / "ai-catalog.json").read_text(), text)
@@ -101,3 +102,86 @@ class CatalogSiteTests(unittest.TestCase):
         self.assertNotIn("/tmp/", page)
         self.assertNotIn("x" * 241, page)
         self.assertIn("3 more", page)
+
+    def test_optional_report_joins_exact_nested_url_and_escapes_names(self):
+        url = "https://example.org/nested"
+        entry = catalogs.Entry(0, {"url": "https://example.org"}, remote={"nested": [url, url]})
+        other = catalogs.Entry(1, {"url": url + "-other"})
+        report = {
+            "source": catalogs.SITE_URL + "/ai-catalog.json",
+            "checked": "2026-12-15T10:22:11Z",
+            "agents": [{"identifier": "urn:example", "name": "<script>", "catalog": url,
+                        "status": "auth required", "cardStatus": "valid"}],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "check.json"
+            path.write_text(json.dumps(report))
+            catalogs.attach_a2a([entry, other], path)
+        self.assertEqual(catalogs.render_agents(other), "")
+        self.assertEqual(len(entry.agents), 1)
+        detail = catalogs.render_agents(entry)
+        self.assertIn("10:22 UTC", detail)
+        self.assertIn("&lt;script&gt;", detail)
+        self.assertIn("Authentication required", detail)
+        self.assertEqual(catalogs.check_status(entry), "unchecked")
+
+    def test_foreign_or_broken_report_can_never_mark_an_agent_as_responding(self):
+        entry = catalogs.Entry(0, {"url": "https://example.org"})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "check.json"
+            for content in ['{"source": "other"}', "not json", "null"]:
+                path.write_text(content)
+                catalogs.attach_a2a([entry], path)
+                self.assertEqual(catalogs.render_agents(entry), "")
+
+    def test_tag_requires_consistent_interface_evidence(self):
+        def agent(result, card="valid"):
+            return {"status": result, "cardStatus": card, "checks": [{"url": "https://example.org", "status": result}]}
+
+        for agents, state in [
+            ([agent("responds")], "responds"),
+            ([agent("unreachable")], "offline"),
+            ([agent("auth required")], "unknown"),
+            ([agent("payment required")], "unknown"),
+            ([agent("inconclusive")], "unknown"),
+            ([agent("unreachable", "unverified")], "unknown"),
+            ([agent("invalid card", "invalid")], "review"),
+            ([agent("responds"), agent("unreachable")], "review"),
+        ]:
+            with self.subTest(state=state, agents=agents):
+                entry = catalogs.Entry(7, {"tags": ["mcp", "a2a"]}, agents=agents)
+                tags = catalogs.render_tags(entry)
+                self.assertIn(f'agent-tag signal {state}"', tags)
+                self.assertEqual(tags.count("agent-tag"), 1)
+                self.assertIn('aria-controls="agents-7"', tags)
+                self.assertIn("<li>mcp</li>", tags)
+        self.assertEqual(catalogs.render_tags(catalogs.Entry(0, {"tags": ["a2a"]})), "<li>a2a</li>")
+
+    def test_report_counts_entries_separately_from_interfaces(self):
+        url = "https://example.org/catalog"
+        entry = catalogs.Entry(0, {"url": url, "identifier": "urn:listing"})
+        check = {"url": "https://example.org/agent", "endpoint": "https://example.org/agent",
+                 "binding": "JSONRPC", "version": "1.0", "status": "responds", "http": 200,
+                 "rpcError": -32001, "extra": "private"}
+        agents = [{"catalog": url, "identifier": name, "cardStatus": "valid", "status": "responds",
+                   "checks": [check]} for name in ("one", "two")]
+        report = {"source": catalogs.SITE_URL + "/ai-catalog.json", "checked": "2026-12-15T11:40:00Z",
+                  "agents": agents, "probe": True}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "check.json"
+            path.write_text(json.dumps(report))
+            catalogs.attach_a2a([entry], path)
+            html = catalogs.a2a_summary([entry])
+            self.assertIn("<b>2</b> entries", html)
+            self.assertIn("<b>1</b> interface", html)
+            self.assertIn("RPC -32001", catalogs.render_agents(entry))
+            self.assertIn("agent-tag signal responds", catalogs.render_tags(entry))
+            results = catalogs.a2a_results([entry])
+            self.assertEqual(len(results), 2)
+            self.assertNotIn("private", json.dumps(results))
+            self.assertNotIn("https://example.org/agent", json.dumps(results))
+            report["probe"] = False
+            path.write_text(json.dumps(report))
+            other = catalogs.Entry(1, {"url": url})
+            catalogs.attach_a2a([other], path)
+            self.assertIn("agent-tag signal unknown", catalogs.render_tags(other))

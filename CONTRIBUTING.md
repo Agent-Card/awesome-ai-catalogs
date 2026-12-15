@@ -90,6 +90,31 @@ The build can publish findings even when the separate health job fails.
 
 Run the offline site tests with `python -m unittest discover -s scripts`.
 
+### Optional A2A observations
+
+The experimental `a2a catalog check` command can supply a separate JSON report.
+The standard Pages build still works without it. To preview both locally with a
+compatible CLI build, run
+
+```sh
+a2a catalog check --catalog https://agent-card.github.io/awesome-ai-catalogs/ai-catalog.json --probe -o json --timeout 5m > /tmp/awesome-a2a-report.json
+python scripts/catalogs.py build --a2a-report /tmp/awesome-a2a-report.json
+```
+
+Only the first command contacts agent interfaces. The site matches the exact URL
+of each listed catalog and its immediate nested catalog links. Deeper or unmatched
+sources are omitted and reported in the build log. Search for `a2a` to see these
+listings or use **A2A only**. Select the A2A tag to expand the per-entry
+observations, or download the displayed results from `a2a-results.json`.
+Each result shows the report's own time. Without a report, the original tags
+remain visible with no indication of availability.
+
+Green requires a confirmed protocol response for every reported entry in the
+listing. Red requires that every reported entry had a valid card and all its
+interface attempts were unreachable. Mixed results and invalid cards need
+review. Restricted or inconclusive results are unconfirmed. A protocol
+response does not imply that a real task will succeed.
+
 ## Maintainers
 
 - PRs that only change `ai-catalog.json` and pass **Lint AI Catalogs** are ready to review for fit and description quality.

@@ -30,6 +30,7 @@ import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -80,6 +81,8 @@ class Entry:
     remote: dict | None = None
     checked_at: datetime | None = None
     validator_version: str = ""
+    a2a_checked_at: datetime | None = None
+    agents: list[dict] = field(default_factory=list)
 
     @property
     def identifier(self) -> str:
@@ -363,6 +366,13 @@ def validate_remote(entry: Entry, cli: str) -> None:
     entries = document.get("entries") if isinstance(document, dict) else None
     if isinstance(entries, list):
         result["entryCount"] = len(entries)
+        result["nested"] = []
+        for item in entries:
+            if isinstance(item, dict) and item.get("type") == CATALOG_TYPE and isinstance(item.get("url"), str):
+                try:
+                    result["nested"].append(urllib.parse.urljoin(url, item["url"]))
+                except ValueError:
+                    continue
         result["types"] = sorted({e["type"] for e in entries if isinstance(e, dict) and isinstance(e.get("type"), str)})
         if not entries:
             entry.errors.append(f"{url} has no entries; only non-empty catalogs can be listed")
@@ -488,7 +498,7 @@ def check_summary(entries: list[Entry]) -> str:
         <div class="filters" role="group" aria-label="Filter by catalog check">
           <button type="button" data-result="" aria-pressed="true">All ({len(entries)})</button>{options}
         </div>
-      </section>"""
+      </section>{a2a_summary(entries)}"""
 
 
 def render_check(entry: Entry, status: str) -> str:
@@ -523,12 +533,191 @@ def render_check(entry: Entry, status: str) -> str:
             f'<span>Validator · ai-catalog {validator}</span></div>')
 
 
+A2A_RESULTS = {
+    "responds": "Responds",
+    "auth required": "Authentication required",
+    "payment required": "Payment required",
+    "unsupported transport": "Unsupported transport",
+    "invalid card": "Card check failed",
+    "unreachable": "Unreachable",
+    "inconclusive": "Inconclusive",
+    "not checked": "Not checked",
+}
+
+
+def attach_a2a(entries: list[Entry], path: Path) -> None:
+    """Join a saved CLI snapshot by exact catalog URL. Never call an agent from Pages."""
+    try:
+        with path.open("rb") as stream:
+            data = stream.read(MAX_BYTES + 1)
+        if len(data) > MAX_BYTES:
+            raise ValueError
+        snapshot = json.loads(data)
+        if not isinstance(snapshot, dict) or snapshot["source"] != SITE_URL + "/ai-catalog.json":
+            raise ValueError
+        checked = datetime.fromisoformat(snapshot["checked"].replace("Z", "+00:00"))
+        agents = snapshot["agents"]
+        if checked.tzinfo is None or not isinstance(agents, list) or len(agents) > 500:
+            raise ValueError
+        by_url: dict[str, list[dict]] = {}
+        for agent in agents:
+            if not isinstance(agent, dict) or agent["status"] not in A2A_RESULTS:
+                raise ValueError
+            if not all(isinstance(agent[k], str) for k in ("catalog", "identifier", "cardStatus")):
+                raise ValueError
+            if agent["cardStatus"] not in ("valid", "invalid", "unverified"):
+                raise ValueError
+            checks = agent.get("checks") or []
+            if not isinstance(checks, list) or not all(isinstance(c, dict) for c in checks):
+                raise ValueError
+            if agent["status"] == "responds" and agent["cardStatus"] != "valid":
+                agent["status"] = "inconclusive"
+            if agent["status"] in ("responds", "unreachable") and agent["cardStatus"] == "valid":
+                if snapshot.get("probe") is not True or not any(
+                    c.get("url") and c.get("status") == agent["status"] for c in checks
+                ):
+                    agent["status"] = "inconclusive"
+            by_url.setdefault(agent["catalog"], []).append(agent)
+    except (OSError, KeyError, TypeError, AttributeError, ValueError, RecursionError):
+        print("Skipping unavailable or invalid A2A report.", file=sys.stderr)
+        return
+    matched = set()
+    for entry in entries:
+        urls = [entry.data["url"], *(entry.remote or {}).get("nested", [])]
+        for url in dict.fromkeys(urls):
+            if url in by_url:
+                matched.add(url)
+                entry.a2a_checked_at = checked
+                entry.agents.extend(by_url[url])
+    if len(matched) < len(by_url):
+        print(f"A2A report has {len(by_url) - len(matched)} unmatched catalog URL(s).", file=sys.stderr)
+
+
+def a2a_summary(entries: list[Entry]) -> str:
+    listings = [entry for entry in entries if entry.agents]
+    if not listings:
+        return ""
+    # A nested catalog can occur under more than one listing.
+    agents = {(a["catalog"], a["identifier"], str(a.get("card"))) for e in listings for a in e.agents}
+    interfaces = {
+        (str(c["endpoint"]), str(c.get("version")), str(c.get("binding")))
+        for e in listings for a in e.agents for c in a.get("checks") or []
+        if c.get("url") and c.get("endpoint")
+    }
+    return f"""
+      <section class="a2a-summary" aria-label="A2A report">
+        <button type="button" id="a2a-only" aria-pressed="false">A2A only</button>
+        <span><b>{len(listings)}</b> catalogs · <b>{len(agents)}</b> entries · <b>{len(interfaces)}</b> interfaces queried</span>
+        <a href="a2a-results.json" download>Download JSON</a>
+        <span class="legend">
+          <span class="signal responds">Responds</span>
+          <span class="signal offline">Unreachable</span>
+          <span class="signal review">Review</span>
+          <span class="signal unknown">Unconfirmed</span>
+        </span>
+      </section>"""
+
+
+def signal(agent: dict) -> str:
+    if agent["cardStatus"] == "valid":
+        if agent["status"] == "responds":
+            return "responds"
+        checks = agent.get("checks") or []
+        if agent["status"] == "unreachable" and checks and all(
+            c.get("url") and c.get("status") == "unreachable" for c in checks
+        ):
+            return "offline"
+    return "review" if agent["status"] == "invalid card" else "unknown"
+
+
+def render_tags(entry: Entry) -> str:
+    tags = list(entry.data.get("tags", []))
+    if entry.agents:
+        tags = ["a2a"] + [tag for tag in tags if tag != "a2a"]
+    result = []
+    for tag in tags:
+        if tag != "a2a" or not entry.agents:
+            result.append(f"<li>{html.escape(tag)}</li>")
+            continue
+        signals = {signal(a) for a in entry.agents}
+        state = next(iter(signals)) if len(signals) == 1 else "review"
+        title = {"responds": "Responds", "offline": "Unreachable", "review": "Review details",
+                 "unknown": "Response unconfirmed"}[state]
+        result.append(
+            f'<li><button type="button" class="agent-tag signal {state}" '
+            f'aria-controls="agents-{entry.index}" aria-expanded="false" '
+            f'aria-label="A2A · {title}" title="{title} · Show details">A2A</button></li>'
+        )
+    return "".join(result)
+
+
+def a2a_results(entries: list[Entry]) -> list[dict]:
+    """Export only public display fields, excluding URLs, request IDs and raw responses from probes."""
+    results = []
+    for entry in entries:
+        if not entry.agents or entry.a2a_checked_at is None:
+            continue
+        for agent in entry.agents:
+            checks = [
+                {key: c[key] for key in ("checked", "binding", "version", "http", "rpcError", "status", "evidence")
+                 if isinstance(c.get(key), (str, int))}
+                for c in agent.get("checks") or []
+            ]
+            results.append({
+                "listing": entry.identifier, "catalog": agent["catalog"], "identifier": agent["identifier"],
+                "name": str(agent.get("name") or "")[:160], "cardStatus": agent["cardStatus"],
+                "status": agent["status"], "checked": entry.a2a_checked_at.isoformat(),
+                "note": str(agent.get("note") or "")[:200], "checks": checks,
+            })
+    return results
+
+
+def render_evidence(check: dict) -> str:
+    parts = [str(check[k])[:40] for k in ("binding", "version") if check.get(k)]
+    if isinstance(check.get("http"), int):
+        parts.append(f'HTTP {check["http"]}')
+    if isinstance(check.get("rpcError"), int):
+        parts.append(f'RPC {check["rpcError"]}')
+    if check.get("evidence"):
+        parts.append(str(check["evidence"])[:180])
+    return f'<p>{html.escape(" · ".join(parts))}</p>'
+
+
+def render_agents(entry: Entry) -> str:
+    if not entry.agents or entry.a2a_checked_at is None:
+        return ""
+    counts = Counter(a["status"] for a in entry.agents)
+    summary = " · ".join(f"{A2A_RESULTS[key]} ({n})" for key, n in counts.items())
+    items = []
+    card = {"valid": "Structure passed", "invalid": "Invalid", "unverified": "Unverified"}
+    for agent in entry.agents:
+        name = html.escape(str(agent.get("name") or agent["identifier"])[:160])
+        state = card.get(agent["cardStatus"], "Unknown")
+        note = html.escape(str(agent.get("note") or "")[:200])
+        evidence = "".join(render_evidence(c) for c in agent.get("checks") or [])
+        status = A2A_RESULTS[agent["status"]]
+        if agent["cardStatus"] == "unverified":
+            status = f"Card lookup · {status}"
+        items.append(
+            f'<li><b>{name}</b><br><code>{html.escape(agent["identifier"][:240])}</code>'
+            f'<br>Card · {state}<br><span class="signal {signal(agent)}">{status}</span>'
+            f'{"<br>" + note if note else ""}{evidence}</li>'
+        )
+    return f"""<div class="check agents">
+          <details id="agents-{entry.index}"><summary><strong>A2A</strong> · {summary}</summary>
+            <p>A response confirms protocol behavior only. Access restrictions leave availability unconfirmed.</p>
+            <ul>{"".join(items)}</ul>
+          </details>
+          <span>A2A report {check_time(entry.a2a_checked_at)}</span>
+        </div>"""
+
+
 def render_cards(entries: list[Entry]) -> str:
     cards = []
     for entry in entries:
         data, remote = entry.data, entry.remote or {}
         host = urllib.parse.urlsplit(data["url"]).hostname or ""
-        tags = "".join(f"<li>{html.escape(t)}</li>" for t in data.get("tags", []))
+        tags = render_tags(entry)
         meta = []
         if remote.get("conformanceLevel"):
             level = html.escape(remote["conformanceLevel"])
@@ -540,6 +729,8 @@ def render_cards(entries: list[Entry]) -> str:
         type_list = "".join(f"<li><code>{html.escape(t)}</code></li>" for t in types)
         search = " ".join([data["displayName"], data["description"], host, *data.get("tags", []), *types]).lower()
         status = check_status(entry)
+        if entry.agents:
+            search += " a2a " + " ".join(str(a.get("name") or "")[:160] for a in entry.agents).lower()
         cards.append(
             f"""      <article class="card" data-status="{status}" data-search="{html.escape(search)}">
         <h2><a href="{html.escape(data['url'])}">{html.escape(data['displayName'])}</a></h2>
@@ -549,6 +740,7 @@ def render_cards(entries: list[Entry]) -> str:
         {f'<ul class="types" aria-label="Entry types">{type_list}</ul>' if type_list else ''}
         <ul class="tags" aria-label="Tags">{tags}</ul>
         {render_check(entry, status)}
+        {render_agents(entry)}
       </article>"""
         )
     return "\n".join(cards)
@@ -560,6 +752,10 @@ def build_site(text: str, entries: list[Entry], out: Path) -> None:
     shutil.copytree(SITE_SRC, out, ignore=shutil.ignore_patterns("*.tmpl"))
     (out / "ai-catalog.json").write_text(text, encoding="utf-8", newline="\n")
     (out / ".nojekyll").write_text("", encoding="utf-8")
+
+    observations = a2a_results(entries)
+    if observations:
+        (out / "a2a-results.json").write_text(canonical({"entries": observations}), encoding="utf-8")
 
     template = (SITE_SRC / "index.html.tmpl").read_text(encoding="utf-8")
     page = (
@@ -668,6 +864,8 @@ def cmd_build(args: argparse.Namespace) -> int:
             entry.validator_version = version
             for message in entry.errors + entry.warnings:
                 annotate("warning", f"{entry.label}: {' '.join(message.splitlines())}", entry.line)
+    if args.a2a_report:
+        attach_a2a(result.entries, args.a2a_report)
     build_site(text, result.entries, Path(args.out).resolve())
     print(f"built {Path(args.out).resolve()} with {len(result.entries)} catalogs")
     return 0
@@ -704,6 +902,7 @@ def main() -> int:
 
     build = sub.add_parser("build", help="build the GitHub Pages site")
     build.add_argument("--out", default="_site", help="output directory (default: _site)")
+    build.add_argument("--a2a-report", type=Path, help="optional JSON from a2a catalog check -o json")
     build.add_argument("--no-fetch", dest="fetch", action="store_false", help="skip fetching remote metadata")
     build.set_defaults(func=cmd_build)
 
