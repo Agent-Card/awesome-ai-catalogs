@@ -30,6 +30,9 @@ jobs:
 
       - uses: ./.github/actions/setup-ai-catalog
 
+      - name: Test catalog check summaries
+        run: python -m unittest discover -s scripts
+
       # On pull requests only the added or changed catalogs are fetched, so an
       # outage at an unrelated publisher never blocks a contribution.
       - name: Validate changed catalogs
