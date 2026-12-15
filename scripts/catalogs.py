@@ -492,13 +492,11 @@ def check_summary(entries: list[Entry]) -> str:
         for key, label in CHECK_LABELS.items() if key in statuses
     )
     return f"""<section class="checks" aria-label="Catalog checks">
-        <div><strong>Catalog checks</strong> · {latest}
-          <p>Checks cover catalog files. A valid file can still list an unavailable service.</p>
-        </div>
+        <div><strong>Catalog checks</strong> · {latest}</div>
         <div class="filters" role="group" aria-label="Filter by catalog check">
           <button type="button" data-result="" aria-pressed="true">All ({len(entries)})</button>{options}
         </div>
-      </section>{a2a_summary(entries)}"""
+      </section>{response_legend(entries)}"""
 
 
 def render_check(entry: Entry, status: str) -> str:
@@ -593,29 +591,16 @@ def attach_a2a(entries: list[Entry], path: Path) -> None:
         print(f"A2A report has {len(by_url) - len(matched)} unmatched catalog URL(s).", file=sys.stderr)
 
 
-def a2a_summary(entries: list[Entry]) -> str:
-    listings = [entry for entry in entries if entry.agents]
-    if not listings:
+def response_legend(entries: list[Entry]) -> str:
+    if not any(entry.agents for entry in entries):
         return ""
-    # A nested catalog can occur under more than one listing.
-    agents = {(a["catalog"], a["identifier"], str(a.get("card"))) for e in listings for a in e.agents}
-    interfaces = {
-        (str(c["endpoint"]), str(c.get("version")), str(c.get("binding")))
-        for e in listings for a in e.agents for c in a.get("checks") or []
-        if c.get("url") and c.get("endpoint")
-    }
-    return f"""
-      <section class="a2a-summary" aria-label="A2A report">
-        <button type="button" id="a2a-only" aria-pressed="false">A2A only</button>
-        <span><b>{len(listings)}</b> catalogs · <b>{len(agents)}</b> entries · <b>{len(interfaces)}</b> interfaces queried</span>
-        <a href="a2a-results.json" download>Download JSON</a>
-        <span class="legend">
-          <span class="signal responds">Responds</span>
-          <span class="signal offline">Unreachable</span>
-          <span class="signal review">Review</span>
-          <span class="signal unknown">Unconfirmed</span>
-        </span>
-      </section>"""
+    return """
+      <div class="legend" role="group" aria-label="Response status">
+        <span class="signal responds">Respond</span>
+        <span class="signal offline">Unreachable</span>
+        <span class="signal review">Review</span>
+        <span class="signal unknown">Unconfirmed</span>
+      </div>"""
 
 
 def signal(agent: dict) -> str:
@@ -707,6 +692,7 @@ def render_agents(entry: Entry) -> str:
           <details id="agents-{entry.index}"><summary><strong>A2A</strong> · {summary}</summary>
             <p>A response confirms protocol behavior only. Access restrictions leave availability unconfirmed.</p>
             <ul>{"".join(items)}</ul>
+            <a href="a2a-results.json" download>Download all A2A results (JSON)</a>
           </details>
           <span>A2A report {check_time(entry.a2a_checked_at)}</span>
         </div>"""

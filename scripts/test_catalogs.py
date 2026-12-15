@@ -50,6 +50,9 @@ class CatalogSiteTests(unittest.TestCase):
         self.assertIn('/sample/repo/actions/runs/789', page)
         self.assertRegex(page, r'Checked <time datetime="[0-9T:-]+Z">[^<]+ UTC</time>')
         self.assertIn('Passed (1)', page)
+        self.assertNotIn('Warnings (', page)
+        self.assertNotIn('aria-label="Response status"', page)
+        self.assertNotIn('Checks cover catalog files', page)
         self.assertIn('Validator · ai-catalog v0.2.2', page)
 
     def test_reads_version_from_configured_cli(self):
@@ -75,8 +78,16 @@ class CatalogSiteTests(unittest.TestCase):
     def test_warning_is_visible_and_escaped(self):
         page = self.build(validation={"valid": True, "warnings": ["<b>issue</b>"]})
         self.assertIn('data-status="warning"', page)
+        self.assertIn('Warnings (1)', page)
         self.assertIn('&lt;b&gt;issue&lt;/b&gt;', page)
         self.assertNotIn('<b>issue</b>', page)
+
+    def test_unexpected_content_type_is_a_nonblocking_warning(self):
+        page = self.build(response=(b'{"entries":[{}]}', "text/plain"))
+        self.assertIn('Warnings (1)', page)
+        self.assertIn('data-status="warning"', page)
+        self.assertIn('text/plain', page)
+        self.assertNotIn('Errors (', page)
 
     def test_failures_still_publish(self):
         for response, report, state, detail in [
@@ -157,7 +168,7 @@ class CatalogSiteTests(unittest.TestCase):
                 self.assertIn("<li>mcp</li>", tags)
         self.assertEqual(catalogs.render_tags(catalogs.Entry(0, {"tags": ["a2a"]})), "<li>a2a</li>")
 
-    def test_report_counts_entries_separately_from_interfaces(self):
+    def test_report_keeps_data_and_only_adds_a_legend_to_the_header(self):
         url = "https://example.org/catalog"
         entry = catalogs.Entry(0, {"url": url, "identifier": "urn:listing"})
         check = {"url": "https://example.org/agent", "endpoint": "https://example.org/agent",
@@ -171,9 +182,13 @@ class CatalogSiteTests(unittest.TestCase):
             path = Path(tmp) / "check.json"
             path.write_text(json.dumps(report))
             catalogs.attach_a2a([entry], path)
-            html = catalogs.a2a_summary([entry])
-            self.assertIn("<b>2</b> entries", html)
-            self.assertIn("<b>1</b> interface", html)
+            html = catalogs.check_summary([entry])
+            self.assertIn('aria-label="Response status"', html)
+            for label in ("Respond", "Unreachable", "Review", "Unconfirmed"):
+                self.assertIn(f">{label}</span>", html)
+            for removed in ("A2A only", "interfaces queried", "a2a-results.json", "Checks cover catalog files"):
+                self.assertNotIn(removed, html)
+            self.assertIn('href="a2a-results.json" download', catalogs.render_agents(entry))
             self.assertIn("RPC -32001", catalogs.render_agents(entry))
             self.assertIn("agent-tag signal responds", catalogs.render_tags(entry))
             results = catalogs.a2a_results([entry])

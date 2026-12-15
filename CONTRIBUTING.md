@@ -104,8 +104,8 @@ python scripts/catalogs.py build --a2a-report /tmp/awesome-a2a-report.json
 Only the first command contacts agent interfaces. The site matches the exact URL
 of each listed catalog and its immediate nested catalog links. Deeper or unmatched
 sources are omitted and reported in the build log. Search for `a2a` to see these
-listings or use **A2A only**. Select the A2A tag to expand the per-entry
-observations, or download the displayed results from `a2a-results.json`.
+listings. Select the A2A tag to expand the per-entry observations and
+download all displayed results from `a2a-results.json`.
 Each result shows the report's own time. Without a report, the original tags
 remain visible with no indication of availability.
 

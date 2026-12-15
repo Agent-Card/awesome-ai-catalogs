@@ -101,9 +101,8 @@ main {
   font-size: .9rem;
 }
 
-.checks p { color: var(--muted); margin: .15rem 0 0; }
 .filters { display: flex; flex-wrap: wrap; gap: .4rem; }
-.filters button, #a2a-only {
+.filters button {
   cursor: pointer;
   padding: .4rem .65rem;
   border: 1px solid var(--border);
@@ -111,8 +110,8 @@ main {
   background: var(--bg);
   font: inherit;
 }
-.filters button:hover, #a2a-only:hover { border-color: var(--accent); }
-.filters button[aria-pressed=true], #a2a-only[aria-pressed=true] {
+.filters button:hover { border-color: var(--accent); }
+.filters button[aria-pressed=true] {
   border-color: var(--accent);
   color: var(--accent);
   background: var(--chip);
@@ -132,15 +131,15 @@ main {
 .check ul { margin: .45rem 0; padding-left: 1.2rem; }
 .check li + li { margin-top: .45rem; }
 .check.agents { margin-top: 0; }
-.a2a-summary, .legend {
+.legend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: .45rem .8rem;
-  font-size: .85rem;
+  gap: .35rem .85rem;
+  margin: .45rem 0 .15rem;
+  color: var(--muted);
+  font-size: .8rem;
 }
-.a2a-summary { margin: .75rem 0 .25rem; }
-.legend { color: var(--muted); font-size: .8rem; }
 .agent-tag {
   display: inline-flex;
   align-items: center;

@@ -38,7 +38,6 @@
     <script>
       const input = document.getElementById("filter");
       const filters = document.querySelectorAll("[data-result]");
-      const a2aOnly = document.getElementById("a2a-only");
       let selected = "";
       const cards = [...document.querySelectorAll(".card")];
       const empty = document.getElementById("empty");
@@ -47,7 +46,6 @@
         let shown = 0;
         for (const card of cards) {
           const match = (!selected || selected === card.dataset.status)
-            && (a2aOnly?.getAttribute("aria-pressed") !== "true" || card.querySelector(".agent-tag"))
             && terms.every((t) => card.dataset.search.includes(t));
           card.hidden = !match;
           if (match) shown++;
@@ -55,10 +53,6 @@
         empty.hidden = shown !== 0;
       }
       input.addEventListener("input", filterCatalogs);
-      a2aOnly?.addEventListener("click", () => {
-        a2aOnly.setAttribute("aria-pressed", String(a2aOnly.getAttribute("aria-pressed") !== "true"));
-        filterCatalogs();
-      });
       for (const tag of document.querySelectorAll(".agent-tag")) {
         const details = document.getElementById(tag.getAttribute("aria-controls"));
         tag.addEventListener("click", () => {
