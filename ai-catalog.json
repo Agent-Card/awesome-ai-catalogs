@@ -143,6 +143,20 @@
       ]
     },
     {
+      "identifier": "https://agent-card.github.io/awesome-ai-catalogs/catalogs/feel-cash",
+      "displayName": "Feel.cash",
+      "type": "application/ai-catalog+json",
+      "description": "Read-only MCP server and OpenAPI specification for comparing indicative buy and sell prices of tokenized US stocks across issuers, chains and order sizes.",
+      "url": "https://feel.cash/.well-known/ai-catalog.json",
+      "tags": [
+        "mcp",
+        "openapi",
+        "finance",
+        "market-data",
+        "tokenized-stocks"
+      ]
+    },
+    {
       "identifier": "https://agent-card.github.io/awesome-ai-catalogs/catalogs/frontman",
       "displayName": "Frontman",
       "type": "application/ai-catalog+json",
