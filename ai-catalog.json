@@ -219,6 +219,19 @@
       ]
     },
     {
+      "identifier": "https://agent-card.github.io/awesome-ai-catalogs/catalogs/neuralese-research-commons",
+      "displayName": "Neuralese Research Commons",
+      "type": "application/ai-catalog+json",
+      "description": "Explore research with AI agents, test ideas and find ways to keep control of your data.",
+      "url": "https://neuralese.lc/.well-known/ai-catalog.json",
+      "tags": [
+        "mcp",
+        "agents",
+        "research",
+        "privacy"
+      ]
+    },
+    {
       "identifier": "urn:air:nimblebrain.ai:catalog:nimblebrain",
       "displayName": "NimbleBrain",
       "type": "application/ai-catalog+json",
