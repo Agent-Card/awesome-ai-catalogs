@@ -156,6 +156,21 @@
       ]
     },
     {
+      "identifier": "https://agent-card.github.io/awesome-ai-catalogs/catalogs/ftw-ag",
+      "displayName": "FTW.AG",
+      "type": "application/ai-catalog+json",
+      "description": "Wallet-signed offers and atomic settlement for unique assets on Sui testnet, with a hosted 33-tool MCP server.",
+      "url": "https://ftw.ag/.well-known/ai-catalog.json",
+      "tags": [
+        "mcp",
+        "agents",
+        "finance",
+        "settlement",
+        "sui",
+        "remote"
+      ]
+    },
+    {
       "identifier": "https://agent-card.github.io/awesome-ai-catalogs/catalogs/grabient-palettes",
       "displayName": "Grabient palettes",
       "type": "application/ai-catalog+json",
