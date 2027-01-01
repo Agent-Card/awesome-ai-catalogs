@@ -283,6 +283,18 @@
       ]
     },
     {
+      "identifier": "https://agent-card.github.io/awesome-ai-catalogs/catalogs/skip-the-rest",
+      "displayName": "Skip The Rest",
+      "type": "application/ai-catalog+json",
+      "description": "A hosted MCP server that finds software for small teams and what it costs for their headcount, with the source of each price.",
+      "url": "https://skiptherest.com/.well-known/ai-catalog.json",
+      "tags": [
+        "mcp",
+        "software",
+        "pricing"
+      ]
+    },
+    {
       "identifier": "https://agent-card.github.io/awesome-ai-catalogs/catalogs/smartbench",
       "displayName": "SmartBench",
       "type": "application/ai-catalog+json",
